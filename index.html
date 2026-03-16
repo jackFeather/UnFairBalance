@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Pixel Balance House</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+
+<style>
+body{
+margin:0;
+background:#1a1a1a;
+overflow:hidden;
+image-rendering:pixelated;
+font-family:monospace;
+}
+
+#ui{
+position:absolute;
+top:10px;
+left:50%;
+transform:translateX(-50%);
+background:#111;
+color:white;
+padding:6px 16px;
+border:3px solid #444;
+}
+
+#level{
+position:absolute;
+top:45px;
+left:50%;
+transform:translateX(-50%);
+color:white;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">Balance the Beam ⚖️</div>
+<div id="level">Level 1</div>
+
+<script>
+
+const {Engine,Render,Runner,Bodies,Composite,Constraint,Mouse,MouseConstraint,Events} = Matter;
+
+const engine = Engine.create();
+const world = engine.world;
+
+const render = Render.create({
+element:document.body,
+engine:engine,
+options:{
+width:1000,
+height:600,
+wireframes:false,
+background:"#6d8cff"
+}
+});
+
+Render.run(render);
+Runner.run(Runner.create(),engine);
+
+
+
+/* ROOM */
+
+let floor = Bodies.rectangle(500,590,1000,40,{isStatic:true});
+let wallL = Bodies.rectangle(0,300,40,600,{isStatic:true});
+let wallR = Bodies.rectangle(1000,300,40,600,{isStatic:true});
+
+Composite.add(world,[floor,wallL,wallR]);
+
+
+
+/* BALANCE SYSTEM */
+
+let triangle = Bodies.polygon(500,470,3,40,{
+isStatic:true,
+angle:Math.PI
+});
+
+let beam = Bodies.rectangle(500,440,520,20,{
+density:0.002,
+friction:0.8
+});
+
+let pivot = Constraint.create({
+bodyA:beam,
+pointB:{x:500,y:440},
+stiffness:1
+});
+
+Composite.add(world,[triangle,beam,pivot]);
+
+
+
+/* ITEM CREATION */
+
+function item(x,y,w,h,color,weight,name){
+return Bodies.rectangle(x,y,w,h,{
+density:weight,
+friction:0.8,
+restitution:0.1,
+label:name,
+render:{fillStyle:color}
+});
+}
+
+
+
+/* OBJECTS */
+
+let objects=[
+
+item(140,160,60,40,"#7a4f2a",0.0015,"Chair"),
+item(240,150,80,40,"#222",0.002,"TV"),
+item(340,160,40,40,"#c94c4c",0.001,"Book"),
+item(420,150,50,50,"#5aa657",0.001,"Plant"),
+item(520,150,60,40,"#888",0.002,"Toaster"),
+item(620,160,50,50,"#a36a3c",0.0015,"Box")
+
+];
+
+Composite.add(world,objects);
+
+
+
+/* SHELF */
+
+let shelf = Bodies.rectangle(300,250,300,20,{isStatic:true});
+Composite.add(world,shelf);
+
+
+
+/* CABINET */
+
+let cabinet = Bodies.rectangle(760,260,180,20,{isStatic:true});
+Composite.add(world,cabinet);
+
+
+
+/* MOUSE DRAG WITH STRING */
+
+let mouse = Mouse.create(render.canvas);
+
+let mouseConstraint = MouseConstraint.create(engine,{
+mouse:mouse,
+constraint:{
+stiffness:0.002,
+render:{
+visible:true,
+strokeStyle:"white",
+lineWidth:2
+}
+}
+});
+
+Composite.add(world,mouseConstraint);
+render.mouse = mouse;
+
+Events.on(mouseConstraint,"enddrag",function(){
+mouseConstraint.constraint.bodyB=null;
+});
+
+
+
+/* LEVEL SYSTEM */
+
+let level = 1;
+
+function nextLevel(){
+
+level++;
+
+document.getElementById("level").innerText="Level "+level;
+
+Composite.clear(world,false);
+
+Composite.add(world,[floor,wallL,wallR,triangle,beam,pivot,shelf,cabinet]);
+
+let newObjects=[
+
+item(150,150,80,40,"#222",0.0025,"TV"),
+item(300,150,40,60,"#b06f3c",0.0015,"Chair"),
+item(450,150,50,50,"#5aa657",0.001,"Plant"),
+item(650,150,60,40,"#888",0.002,"Microwave"),
+item(820,150,40,40,"#c94c4c",0.001,"Book")
+
+];
+
+Composite.add(world,newObjects);
+
+}
+
+
+
+/* BALANCE CHECK */
+
+Events.on(engine,"afterUpdate",function(){
+
+let angle = Math.abs(beam.angle);
+
+if(angle < 0.02){
+
+setTimeout(()=>{
+nextLevel();
+},1500);
+
+}
+
+});
+
+
+
+/* PIXEL DECORATION */
+
+const ctx = render.context;
+
+Events.on(render,"afterRender",function(){
+
+/* walls */
+
+ctx.fillStyle="#d9d3c4";
+ctx.fillRect(0,0,1000,520);
+
+/* window */
+
+ctx.fillStyle="#87ceeb";
+ctx.fillRect(720,80,160,120);
+
+ctx.strokeStyle="#333";
+ctx.lineWidth=6;
+ctx.strokeRect(720,80,160,120);
+
+/* shelf */
+
+ctx.fillStyle="#7a4f2a";
+ctx.fillRect(150,240,300,20);
+
+/* cabinet */
+
+ctx.fillStyle="#6e6e6e";
+ctx.fillRect(670,240,180,20);
+
+/* floor tiles */
+
+for(let i=0;i<1000;i+=20){
+
+ctx.fillStyle=i%40?"#8b6b3f":"#7c5d34";
+ctx.fillRect(i,560,20,40);
+
+}
+
+/* shadow under beam */
+
+ctx.fillStyle="rgba(0,0,0,0.2)";
+ctx.fillRect(350,455,300,10);
+
+});
+
+</script>
+
+</body>
+</html>
